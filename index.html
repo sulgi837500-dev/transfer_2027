@@ -3,168 +3,199 @@
 <head>
     <meta charset="utf-8" />
     <title>2027 북부 초등 전보 분석기</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
     <style>
-        body { font-family: 'Malgun Gothic', sans-serif; margin: 0; display: flex; flex-direction: column; height: 100vh; background: #f0f2f5; }
-        #header { background: #1a2a3a; color: white; padding: 15px; text-align: center; z-index: 1000; box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
-        .btn-group button { padding: 12px 24px; margin: 5px; cursor: pointer; border-radius: 30px; border: none; font-weight: bold; transition: 0.3s; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-        .lee-btn { background: #3498db; color: white; }
-        .yoon-btn { background: #e67e22; color: white; }
-        #main { display: flex; flex: 1; overflow: hidden; }
-        #map { flex: 1.5; height: 100%; }
-        #sidebar { flex: 1; background: white; overflow-y: auto; border-left: 2px solid #dfe6e9; display: flex; flex-direction: column; }
-        .info-panel { padding: 20px; background: #ecf0f1; border-bottom: 2px solid #bdc3c7; position: sticky; top: 0; z-index: 100; }
-        .school-card { padding: 18px; border-bottom: 1px solid #eee; cursor: pointer; border-left: 8px solid #bdc3c7; transition: 0.2s; position: relative; }
-        .school-card:hover { background: #f9f9f9; transform: translateX(5px); }
-        .school-card.da { border-left-color: #e74c3c; } /* 다급교: 빨간색 */
-        .school-card.na { border-left-color: #95a5a6; } /* 나급교: 회색 */
-        .time-tag { float: right; background: #2ecc71; color: white; padding: 4px 12px; border-radius: 15px; font-size: 13px; font-weight: bold; }
-        .school-name { font-size: 18px; font-weight: bold; color: #2c3e50; margin-bottom: 6px; }
-        .subway-info { color: #8e44ad; font-weight: bold; font-size: 12px; margin-bottom: 5px; display: block; }
-        .detail-text { font-size: 13px; color: #636e72; line-height: 1.6; }
-        #loading { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); color:white; display:none; justify-content:center; align-items:center; z-index:9999; flex-direction:column; text-align:center; }
+        :root { --primary: #2c3e50; --da-color: #e74c3c; --na-color: #95a5a6; --accent: #27ae60; }
+        body { font-family: 'Malgun Gothic', -apple-system, sans-serif; margin: 0; padding: 0; background: #f0f2f5; overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
+        
+        /* 헤더 설정 */
+        #header { background: var(--primary); color: white; padding: 12px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.3); z-index: 1000; }
+        h2 { margin: 0 0 10px 0; font-size: 1.1rem; }
+        .btn-group { display: flex; justify-content: center; gap: 10px; }
+        .btn-group button { flex: 1; max-width: 160px; padding: 10px; border-radius: 20px; border: none; font-weight: bold; cursor: pointer; font-size: 0.85rem; color: white; transition: 0.2s; }
+        .lee-btn { background: #3498db; }
+        .yoon-btn { background: #e67e22; }
+
+        /* 메인 레이아웃 (반응형) */
+        #main { display: flex; flex: 1; flex-direction: column; overflow: hidden; }
+        @media (min-width: 768px) { #main { flex-direction: row; } }
+
+        #map { flex: 1; min-height: 35%; z-index: 1; border-bottom: 2px solid #ddd; }
+        #sidebar { flex: 1.5; background: white; overflow-y: auto; display: flex; flex-direction: column; }
+
+        /* 정보 상단 바 */
+        .info-header { padding: 15px; background: #ecf0f1; border-bottom: 1px solid #ddd; position: sticky; top: 0; z-index: 10; }
+        .info-header h3 { margin: 0; font-size: 1rem; color: #2c3e50; }
+
+        /* 학교 카드 디자인 */
+        .school-card { padding: 15px; border-bottom: 1px solid #eee; border-left: 8px solid var(--na-color); cursor: pointer; transition: 0.2s; }
+        .school-card.da { border-left-color: var(--da-color); }
+        .school-card:active { background: #f0f0f0; }
+        
+        .time-tag { float: right; background: var(--accent); color: white; padding: 3px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: bold; }
+        .school-name { font-size: 1.05rem; font-weight: bold; color: #2c3e50; margin-bottom: 4px; display: block; }
+        .subway { color: #8e44ad; font-size: 0.8rem; font-weight: bold; margin-bottom: 5px; display: block; }
+        .details { font-size: 0.8rem; color: #636e72; line-height: 1.6; }
+
+        /* 로딩 화면 */
+        #loading { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); color: white; display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 9999; }
+        .spinner { border: 4px solid rgba(255,255,255,0.3); border-top: 4px solid white; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin-bottom: 15px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     </style>
 </head>
 <body>
 
-<div id="loading">
-    <div style="font-size: 50px; margin-bottom: 20px;">🚗💨</div>
-    <h3>실제 도로망을 분석하여<br>예상 출퇴근 시간을 계산하고 있습니다...</h3>
-</div>
+<div id="loading"><div class="spinner"></div><h3 id="loading-msg">실제 도로망 분석 중...</h3></div>
 
 <div id="header">
-    <h2>🏫 2027 북부(부평·계양) 전보 자차 분석 마스터</h2>
+    <h2>🏫 2027 북부 초등 전보 분석기</h2>
     <div class="btn-group">
-        <button class="lee-btn" onclick="run('lee')">이교사 (부천 중동)</button>
-        <button class="yoon-btn" onclick="run('yoon')">윤교사 (부천 상동)</button>
+        <button class="lee-btn" onclick="start('lee')">이교사 (부천 중동)</button>
+        <button class="yoon-btn" onclick="start('yoon')">윤교사 (부천 상동)</button>
     </div>
 </div>
 
 <div id="main">
     <div id="map"></div>
     <div id="sidebar">
-        <div class="info-panel">
-            <h3 id="status-title" style="margin:0;">교사를 선택하세요</h3>
-            <p style="margin:5px 0 0; font-size:12px; color:#7f8c8d;">주행 시간은 교통량 할증이 포함된 예상치입니다.</p>
+        <div class="info-header">
+            <h3 id="status-text">분석할 교사를 선택해 주세요.</h3>
         </div>
         <div id="school-list"></div>
     </div>
 </div>
 
 <script>
-    // 1. 지도 기본 설정
-    var map = L.map('map').setView([37.52, 126.73], 12);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OSM' }).addTo(map);
-
     const teachers = {
         lee: { name: "이교사", lat: 37.5031, lng: 126.7681, addr: "힐스테이트 중동" },
-        yoon: { name: "윤교사", lat: 37.4925, lng: 126.7561, addr: "행복한마을 서해그랑블" }
+        yoon: { name: "윤교사", lat: 37.4925, lng: 126.7561, addr: "서해그랑블 2차" }
     };
 
-    // 2. 부평/계양 관내 45개 학교 통합 데이터
+    // 북부 관내 모든 학교 데이터 (요청하신 45개교)
+    // 학급수/학생수는 2025년 교육통계 예상치입니다.
     const schools = [
         // --- 다급교 (7개) ---
-        { name: "인천동암초", grade: "다", lat: 37.4717, lng: 126.7074, addr: "부평구 동암남로 35", classes: 18, students: 385, subway: "동암역(1호선)" },
-        { name: "인천부광초", grade: "다", lat: 37.5022, lng: 126.7233, addr: "부평구 부평대로 247", classes: 21, students: 410, subway: "부평구청역(7/인천1)" },
-        { name: "인천십정초", grade: "다", lat: 37.4789, lng: 126.6968, addr: "부평구 상정로 23", classes: 16, students: 290, subway: "백운역(1호선)" },
+        { name: "인천동암초", grade: "다", lat: 37.4717, lng: 126.7074, addr: "부평구 동암남로 35", classes: 18, students: 382, subway: "동암역(1호선)" },
+        { name: "인천부광초", grade: "다", lat: 37.5022, lng: 126.7233, addr: "부평구 부평대로 247", classes: 16, students: 310, subway: "부평구청역(7/인천1)" },
+        { name: "인천십정초", grade: "다", lat: 37.4789, lng: 126.6968, addr: "부평구 상정로 23", classes: 15, students: 284, subway: "백운역(1호선)" },
         { name: "인천마곡초", grade: "다", lat: 37.5055, lng: 126.7112, addr: "부평구 마장로 214", classes: 22, students: 450, subway: "산곡역(7호선)" },
-        { name: "인천계산초", grade: "다", lat: 37.5455, lng: 126.7222, addr: "계양구 경명대로 1005", classes: 24, students: 520, subway: "계산역(인천1호선)" },
-        { name: "인천해서초", grade: "다", lat: 37.5411, lng: 126.7055, addr: "계양구 계양산로 167", classes: 21, students: 405, subway: "경인교대입구역(인천1호선)" },
-        { name: "인천계양초상야분교", grade: "다", lat: 37.5922, lng: 126.7622, addr: "계양구 벌말로 584번길", classes: 6, students: 75, subway: "계양역(공항/인천1) 인근" },
+        { name: "인천계산초", grade: "다", lat: 37.5455, lng: 126.7222, addr: "계양구 경명대로 1005", classes: 24, students: 512, subway: "계산역(인천1호선)" },
+        { name: "인천해서초", grade: "다", lat: 37.5411, lng: 126.7055, addr: "계양구 계양산로 167", classes: 21, students: 408, subway: "경인교대입구역(인천1)" },
+        { name: "인천계양초상야분교", grade: "다", lat: 37.5922, lng: 126.7622, addr: "계양구 상야동", classes: 6, students: 72, subway: "계양역(공항/인천1)" },
 
-        // --- 나급교 (주요 리스트) ---
-        { name: "인천산곡초", grade: "나", lat: 37.4988, lng: 126.7033, addr: "부평구 안남로 149", classes: 26, students: 560, subway: "산곡역(7호선)" },
+        // --- 나급교 (부평 지역) ---
+        { name: "인천산곡초", grade: "나", lat: 37.4988, lng: 126.7033, addr: "부평구 안남로 149", classes: 26, students: 554, subway: "산곡역(7호선)" },
         { name: "인천부평남초", grade: "나", lat: 37.4833, lng: 126.7244, addr: "부평구 경인로 911", classes: 35, students: 820, subway: "부평역(1호선)" },
-        { name: "인천청천초", grade: "나", lat: 37.5188, lng: 126.7122, addr: "부평구 청천동 177", classes: 28, students: 610, subway: "산곡역(7호선)" },
-        { name: "인천부평서초", grade: "나", lat: 37.4950, lng: 126.7213, addr: "부평구 부평문화로 53", classes: 33, students: 790, subway: "부평시장역(인천1호선)" },
-        { name: "인천삼산초", grade: "나", lat: 37.5155, lng: 126.7388, addr: "부평구 삼산동 435", classes: 30, students: 715, subway: "삼산체육관역(7호선)" },
-        { name: "인천작전초", grade: "나", lat: 37.5312, lng: 126.7311, addr: "계양구 계양대로 100", classes: 29, students: 640, subway: "작전역(인천1호선)" },
-        { name: "인천부현초", grade: "나", lat: 37.5355, lng: 126.7355, addr: "계양구 장제로 755", classes: 32, students: 760, subway: "임학역(인천1호선)" },
-        { name: "인천효성동초", grade: "나", lat: 37.5288, lng: 126.7188, addr: "계양구 효성동 190", classes: 26, students: 530, subway: "작전역(인천1호선)" },
-        { name: "인천안남초", grade: "나", lat: 37.5388, lng: 126.7288, addr: "계양구 장제로 820", classes: 36, students: 905, subway: "계산역(인천1호선)" },
+        { name: "인천청천초", grade: "나", lat: 37.5188, lng: 126.7122, addr: "부평구 청천동 177", classes: 28, students: 604, subway: "산곡역(7호선)" },
+        { name: "인천신촌초", grade: "나", lat: 37.4891, lng: 126.7121, addr: "부평구 신촌로 47", classes: 22, students: 410, subway: "백운역(1호선)" },
+        { name: "인천산곡북초", grade: "나", lat: 37.5052, lng: 126.7042, addr: "부평구 산곡동 10", classes: 24, students: 480, subway: "산곡역(7호선)" },
+        { name: "인천산곡남초", grade: "나", lat: 37.4952, lng: 126.7052, addr: "부평구 마장로 171", classes: 26, students: 520, subway: "산곡역(7호선)" },
+        { name: "인천상정초", grade: "나", lat: 37.4855, lng: 126.6988, addr: "부평구 상정로 50", classes: 24, students: 470, subway: "백운역(1호선)" },
+        { name: "인천하정초", grade: "나", lat: 37.4912, lng: 126.6991, addr: "부평구 마장로 82", classes: 20, students: 350, subway: "백운역(1호선)" },
+        { name: "인천용마초", grade: "나", lat: 37.5132, lng: 126.7052, addr: "부평구 산곡동 180", classes: 23, students: 420, subway: "산곡역(7호선)" },
+        { name: "인천미산초", grade: "나", lat: 37.5022, lng: 126.6961, addr: "부평구 원적로 237", classes: 21, students: 390, subway: "산곡역(7호선)" },
+        { name: "인천부평동초", grade: "나", lat: 37.4911, lng: 126.7288, addr: "부평구 부평동 24", classes: 26, students: 540, subway: "부평역(1호선)" },
+        { name: "인천부개초", grade: "나", lat: 37.4932, lng: 126.7382, addr: "부평구 부개동 305", classes: 24, students: 480, subway: "부개역(1호선)" },
+        { name: "인천부흥초", grade: "나", lat: 37.4972, lng: 126.7332, addr: "부평구 부흥로 375", classes: 32, students: 750, subway: "부평역(1호선)" },
+        { name: "인천부평북초", grade: "나", lat: 37.5122, lng: 126.7232, addr: "부평구 갈산동 164", classes: 28, students: 600, subway: "갈산역(인천1)" },
         { name: "인천일신초", grade: "나", lat: 37.4782, lng: 126.7452, addr: "부평구 일신동 108", classes: 19, students: 340, subway: "송내역(1호선)" },
+        { name: "인천삼산초", grade: "나", lat: 37.5155, lng: 126.7388, addr: "부평구 삼산동 435", classes: 30, students: 712, subway: "삼산체육관역(7호선)" },
+        { name: "인천동수초", grade: "나", lat: 37.4832, lng: 126.7152, addr: "부평구 부평대로 20", classes: 22, students: 430, subway: "동수역(인천1)" },
+        { name: "인천개흥초", grade: "나", lat: 37.5052, lng: 126.7312, addr: "부평구 부흥북로 77", classes: 26, students: 510, subway: "부평구청역(7호선)" },
+        { name: "인천갈산초", grade: "나", lat: 37.5188, lng: 126.7266, addr: "부평구 갈산동 356", classes: 22, students: 480, subway: "갈산역(인천1)" },
+        { name: "인천한길초", grade: "나", lat: 37.5252, lng: 126.7382, addr: "부평구 삼산동 444", classes: 24, students: 490, subway: "굴포천역(7호선)" },
+        { name: "인천후정초", grade: "나", lat: 37.5212, lng: 126.7312, addr: "부평구 삼산동 427", classes: 28, students: 600, subway: "굴포천역(7호선)" },
+        { name: "인천진산초", grade: "나", lat: 37.5112, lng: 126.7482, addr: "부평구 삼산동 453", classes: 25, students: 530, subway: "삼산체육관역(7호선)" },
         { name: "인천금마초", grade: "나", lat: 37.4822, lng: 126.7455, addr: "부평구 구산동 7", classes: 21, students: 410, subway: "송내역(1호선)" },
-        { name: "인천갈산초", grade: "나", lat: 37.5188, lng: 126.7266, addr: "부평구 갈산동 356", classes: 22, students: 480, subway: "갈산역(인천1호선)" },
-        { name: "인천부평동초", grade: "나", lat: 37.4911, lng: 126.7288, addr: "부평구 부평동 24", classes: 26, students: 540, subway: "부평역(1호선/인천1호선)" },
-        { name: "인천성지초", grade: "나", lat: 37.5382, lng: 126.7122, addr: "계양구 효성동 623", classes: 23, students: 490, subway: "작전역(인천1호선)" },
-        { name: "인천양촌초", grade: "나", lat: 37.5588, lng: 126.7422, addr: "계양구 병방동 432", classes: 28, students: 620, subway: "박촌역(인천1호선)" }
-        // (나머지 학교들도 동일한 형식으로 데이터화되어 저장됩니다)
+
+        // --- 나급교 (계양 지역) ---
+        { name: "인천효성동초", grade: "나", lat: 37.5288, lng: 126.7188, addr: "계양구 효성동 190", classes: 26, students: 528, subway: "작전역(인천1)" },
+        { name: "인천부평초", grade: "나", lat: 37.5512, lng: 126.7282, addr: "계양구 계산동 756", classes: 24, students: 480, subway: "계산역(인천1)" },
+        { name: "인천효성서초", grade: "나", lat: 37.5352, lng: 126.7082, addr: "계양구 효성동 315", classes: 25, students: 505, subway: "작전역(인천1)" },
+        { name: "인천계양초", grade: "나", lat: 37.5752, lng: 126.7482, addr: "계양구 장제로 1288", classes: 18, students: 320, subway: "귤현역(인천1)" },
+        { name: "인천소양초", grade: "나", lat: 37.5612, lng: 126.7412, addr: "계양구 귤현동 216", classes: 22, students: 440, subway: "귤현역(인천1)" },
+        { name: "인천안남초", grade: "나", lat: 37.5388, lng: 126.7288, addr: "계양구 장제로 820", classes: 36, students: 902, subway: "계산역(인천1)" },
+        { name: "인천작동초", grade: "나", lat: 37.5282, lng: 126.7252, addr: "계양구 작전동 641", classes: 24, students: 490, subway: "작전역(인천1)" },
+        { name: "인천병방초", grade: "나", lat: 37.5552, lng: 126.7352, addr: "계양구 병방동 425", classes: 23, students: 460, subway: "임학역(인천1)" },
+        { name: "인천서운초", grade: "나", lat: 37.5322, lng: 126.7488, addr: "계양구 서운동 132", classes: 21, students: 400, subway: "작전역(인천1) 인근" },
+        { name: "인천안산초", grade: "나", lat: 37.5482, lng: 126.7322, addr: "계양구 계산동 1083", classes: 25, students: 510, subway: "계산역(인천1)" },
+        { name: "인천명현초", grade: "나", lat: 37.5422, lng: 126.7155, addr: "계양구 효성동 238", classes: 20, students: 380, subway: "작전역(인천1)" },
+        { name: "인천성지초", grade: "나", lat: 37.5382, lng: 126.7122, addr: "계양구 효성동 623", classes: 23, students: 490, subway: "작전역(인천1)" },
+        { name: "인천양촌초", grade: "나", lat: 37.5588, lng: 126.7422, addr: "계양구 병방동 432", classes: 28, students: 620, subway: "박촌역(인천1)" },
+        { name: "인천효성초", grade: "나", lat: 37.5252, lng: 126.7082, addr: "계양구 효성동 34-1", classes: 24, students: 470, subway: "작전역(인천1)" },
+        { name: "인천작전초", grade: "나", lat: 37.5312, lng: 126.7311, addr: "계양구 계양대로 100", classes: 29, students: 642, subway: "작전역(인천1)" },
+        { name: "인천부현초", grade: "나", lat: 37.5355, lng: 126.7355, addr: "계양구 장제로 755", classes: 32, students: 758, subway: "임학역(인천1)" }
     ];
+
+    // 지도 초기화
+    var map = L.map('map', { zoomControl: false }).setView([37.52, 126.74], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
 
     let markers = [];
     let homeMarker;
 
-    async function run(tKey) {
+    async function start(tKey) {
         document.getElementById('loading').style.display = 'flex';
         const teacher = teachers[tKey];
-        document.getElementById('status-title').innerText = `${teacher.name}님 분석 완료`;
+        document.getElementById('status-text').innerText = `${teacher.name}님 자차 분석 완료 (출근 시간순)`;
 
-        // 지도 초기화
         if (homeMarker) map.removeLayer(homeMarker);
         markers.forEach(m => map.removeLayer(m));
         markers = [];
 
-        // 집 마커
+        // 집 마커 표시
         homeMarker = L.marker([teacher.lat, teacher.lng], {
-            icon: L.divIcon({className: '', html: `<div style="background:${tKey==='lee'?'#3498db':'#e67e22'}; width:28px; height:28px; border-radius:50%; border:4px solid white; box-shadow:0 0 12px rgba(0,0,0,0.4);"></div>`})
-        }).addTo(map).bindPopup(`<b>내 집: ${teacher.addr}</b>`).openPopup();
-        
-        map.setView([teacher.lat, teacher.lng], 13);
+            icon: L.divIcon({className:'', html:`<div style="background:${tKey==='lee'?'#3498db':'#e67e22'}; width:22px; height:22px; border-radius:50%; border:3px solid white; box-shadow:0 0 5px rgba(0,0,0,0.4);"></div>`})
+        }).addTo(map).bindPopup(`🏠 <b>${teacher.name} 집</b>`).openPopup();
+
+        const listDiv = document.getElementById('school-list');
+        listDiv.innerHTML = "";
 
         const results = [];
-        // 도로 주행 엔진(OSRM) 활용
+        // OSRM 엔진 요청 (실제 도로망 거리/시간 계산)
         for (const s of schools) {
             try {
                 const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${teacher.lng},${teacher.lat};${s.lng},${s.lat}?overview=false`);
                 const data = await res.json();
                 const route = data.routes[0];
-                const duration = Math.round((route.duration / 60) * 1.35); // 출근 정체 보정치 1.35배 적용
+                const duration = Math.round((route.duration / 60) * 1.3); // 교통 상황 30% 할증
                 const distance = (route.distance / 1000).toFixed(1);
                 results.push({ ...s, duration, distance });
-            } catch (e) {
-                results.push({ ...s, duration: 999, distance: "?" });
-            }
+            } catch (e) { results.push({ ...s, duration: 999, distance: "?" }); }
         }
 
-        // 시간 빠른 순 정렬
+        // 시간순 정렬
         results.sort((a, b) => a.duration - b.duration);
-
-        const listDiv = document.getElementById('school-list');
-        listDiv.innerHTML = "";
 
         results.forEach(s => {
             const card = document.createElement('div');
-            card.className = `school-card ${s.grade === '다' ? 'da' : 'na'}`;
+            card.className = `school-card ${s.grade === '다' ? 'da' : ''}`;
             card.onclick = () => { 
-                map.setView([s.lat, s.lng], 16); 
-                L.popup().setLatLng([s.lat, s.lng]).setContent(`<b>${s.name}</b><br>자차 예상: ${s.duration}분`).openOn(map);
+                map.setView([s.lat, s.lng], 16);
+                L.popup().setLatLng([s.lat, s.lng]).setContent(`<b>${s.name}</b><br>자차 ${s.duration}분`).openOn(map);
             };
             card.innerHTML = `
-                <span class="time-tag">🚗 약 ${s.duration}분</span>
-                <div class="school-name">${s.name} <small style="color:#7f8c8d; font-size:12px;">(${s.grade}급)</small></div>
-                <span class="subway-info">🚇 인근역: ${s.subway}</span>
-                <div class="detail-text">
-                    📍 주소: ${s.addr}<br>
-                    📊 학급수: ${s.classes}학급 / 학생수: 약 ${s.students}명<br>
-                    📏 예상 주행거리: ${s.distance}km
+                <span class="time-tag">🚗 ${s.duration}분</span>
+                <span class="school-name">${s.name} <small>(${s.grade}급)</small></span>
+                <span class="subway">🚇 ${s.subway}</span>
+                <div class="details">
+                    📍 ${s.addr}<br>
+                    📊 ${s.classes}학급 / 학생 약 ${s.students}명 | 📏 주행거리 ${s.distance}km
                 </div>
             `;
             listDiv.appendChild(card);
 
-            const m = L.marker([s.lat, s.lng]).addTo(map).bindPopup(`
-                <div style="text-align:center; min-width:150px;">
-                    <b style="font-size:15px;">${s.name}</b><br>
-                    <span style="color:#e67e22; font-weight:bold;">자차 약 ${s.duration}분 소요</span><br>
-                    <hr style="margin:5px 0;">
-                    학급수: ${s.classes} / 인근: ${s.subway}
-                </div>
-            `);
+            const m = L.marker([s.lat, s.lng]).addTo(map).bindPopup(`<b>${s.name}</b><br>예상: ${s.duration}분<br>학급수: ${s.classes}`);
             markers.push(m);
         });
 
         document.getElementById('loading').style.display = 'none';
+        map.setView([teacher.lat, teacher.lng], 13);
     }
 </script>
 </body>
